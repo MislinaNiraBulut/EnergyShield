@@ -1,5 +1,8 @@
 import streamlit as st
 import pandas as pd
+import requests
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 st.set_page_config(
     page_title="EnergyShield",
@@ -51,32 +54,123 @@ def ayar(tur, baslik, anahtar, **secenekler):
         **secenekler
     )
 
+# METEOROLOJI BAGLANTISI
 
+sehirler = {
+    "Antalya": (36.90, 30.70),
+    "İstanbul": (41.01, 28.97),
+    "Ankara": (39.93, 32.86),
+    "İzmir": (38.42, 27.14),
+    "Konya": (37.87, 32.48),
+    "Gazipaşa": (36.27, 32.31)
+}
+
+
+@st.cache_data(ttl=1800)
+def meteoroloji_al(sehir, tarih):
+
+    enlem, boylam = sehirler[sehir]
+
+    url = "https://api.open-meteo.com/v1/forecast"
+
+    parametreler = {
+        "latitude": enlem,
+        "longitude": boylam,
+        "current": "temperature_2m,cloud_cover",
+        "daily": "shortwave_radiation_sum,temperature_2m_max",
+        "timezone": "Europe/Istanbul",
+        "forecast_days": 7
+    }
+
+    cevap = requests.get(
+        url, params=parametreler, timeout=10
+    )
+
+    cevap.raise_for_status()
+
+    veri = cevap.json()
+
+    yarin = (
+        datetime.now(ZoneInfo("Europe/Istanbul"))
+        + timedelta(days=1)
+    ).date().isoformat()
+
+    if veri["daily"]["time"][1] != yarin:
+        raise ValueError("Tahmin tarihi güncel değil.")
+
+    return veri
 # SOL MENU
+st.markdown("""
+<style>
+[data-testid="stSidebar"] button {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding-left: 16px !important;
+}
+
+[data-testid="stSidebar"] button div {
+    width: 100% !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+}
+
+[data-testid="stSidebar"] button p {
+    text-align: left !important;
+    width: 100% !important;
+}
+</style>
+""", unsafe_allow_html=True)
 
 st.sidebar.title("🛡️ EnergyShield")
 st.sidebar.caption("Akıllı Enerji Koruma Sistemi")
 st.sidebar.divider()
 
-menu = st.sidebar.radio(
-    "Kontrol Merkezi",
-    [
-        "🏠 Genel Bakış",
-        "☀️ Enerji Üretimi",
-        "🛡️ Siber Güvenlik",
-        "💰 Kayıp Analizi",
-        "🌤️ Üretim Tahmini",
-        "🔋 Batarya Yönetimi",
-        "📋 Raporlar"
-    ]
-)
+if "aktif_menu" not in st.session_state:
+    st.session_state["aktif_menu"] = "🏠 Genel Bakış"
+
+if "tahmin_modu" not in st.session_state:
+    st.session_state["tahmin_modu"] = "Otomatik meteoroloji"
+
+menuler = [
+    "🏠 Genel Bakış",
+    "☀️ Enerji Üretimi",
+    "🛡️ Siber Güvenlik",
+    "💰 Kayıp Analizi",
+    "🌤️ Üretim Tahmini",
+    "🔋 Batarya Yönetimi",
+    "📋 Raporlar"
+]
+
+st.sidebar.caption("Kontrol Merkezi")
+
+for secenek in menuler:
+
+    aktif = st.session_state["aktif_menu"] == secenek
+
+    if st.sidebar.button(
+        secenek,
+        key="menu_" + secenek,
+        use_container_width=True,
+        type="primary" if aktif else "secondary"
+    ):
+        st.session_state["aktif_menu"] = secenek
+        st.rerun()
+
+    if secenek == "🌤️ Üretim Tahmini" and aktif:
+        st.session_state["tahmin_modu"] = st.sidebar.radio(
+            "Tahmin yöntemi",
+            ["Otomatik meteoroloji", "Manuel simülasyon"],
+                        format_func=lambda x: "🌍 " + x if x == "Otomatik meteoroloji" else "⚙️ " + x,
+            index=0 if st.session_state["tahmin_modu"] == "Otomatik meteoroloji" else 1
+        )
+
+menu = st.session_state["aktif_menu"]
+tahmin_modu = st.session_state["tahmin_modu"]
 
 st.sidebar.divider()
 st.sidebar.info("SİMÜLASYON MODU")
 st.sidebar.caption("EnergyShield v2.0")
 st.sidebar.caption("Enerji • Güvenlik • Sürdürülebilirlik")
-
-
 # HESAPLAMA MOTORU
 
 v = st.session_state
@@ -102,7 +196,27 @@ yarin_uretim = (
     * katsayilar[v.hava]
     * v.gunes_suresi
 )
+if tahmin_modu == "Otomatik meteoroloji":
+    try:
+        sehir = st.session_state.get(
+            "meteoroloji_sehir", "Antalya"
+        )
 
+        guncel_veri = meteoroloji_al(
+            sehir,
+            datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+        )
+
+        isinim_tahmini = guncel_veri["daily"]["shortwave_radiation_sum"][1]
+
+        yarin_uretim = v.kurulu_guc * isinim_tahmini / 3.6 * 0.80
+
+        st.sidebar.success("🌍 Meteoroloji verisi hazır")
+
+    except Exception:
+        st.sidebar.warning(
+            "Meteoroloji verisi alınamadı. Manuel tahmin kullanılıyor."
+        )
 depolanan = v.batarya_kapasitesi * v.sarj / 100
 toplam = yarin_uretim + depolanan
 acik = max(0, v.tuketim - toplam)
@@ -186,7 +300,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.caption("SİMÜLASYON MODU | EnergyShield v2.0")
+st.caption("SİMÜLASYON MODU | EnergyShield v2.1")
 
 
 def uretim_grafigi():
@@ -471,30 +585,105 @@ elif menu == "🌤️ Üretim Tahmini":
 
     st.header("🌤️ Yarın İçin Üretim Tahmini")
 
-    ayar(
-        st.selectbox, "Yarın beklenen hava durumu", "hava",
-        options=list(katsayilar.keys())
-    )
+    if tahmin_modu == "Otomatik meteoroloji":
 
-    ayar(
-        st.slider, "Tahmini üretim süresi (saat)",
-        "gunes_suresi", min_value=1, max_value=12
-    )
+        st.subheader("🌍 Meteoroloji Verileri")
 
-    st.metric(
-        "Yarın tahmini enerji üretimi",
-        f"{yarin_uretim:.1f} kWh",
-        border=True
-    )
+        secilen_sehir = st.selectbox(
+            "Şehir seçiniz",
+            list(sehirler.keys()),
+            index=list(sehirler.keys()).index(
+                st.session_state.get("meteoroloji_sehir", "Antalya")
+            )
+        )
 
-    if katsayilar[v.hava] <= 0.30:
-        st.warning("Düşük üretim bekleniyor! Batarya kullanımını planlayın.")
+        try:
+            veri = meteoroloji_al(
+                secilen_sehir,
+                datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+            )
+
+            sicaklik = veri["current"]["temperature_2m"]
+            bulutluluk = veri["current"]["cloud_cover"]
+
+            yarin_isinim = veri["daily"]["shortwave_radiation_sum"][1]
+            gunes_enerjisi = yarin_isinim / 3.6
+
+            otomatik_uretim = v.kurulu_guc * gunes_enerjisi * 0.80
+
+            st.session_state["meteoroloji_isinim"] = gunes_enerjisi
+            st.session_state["meteoroloji_sehir"] = secilen_sehir
+
+            a, b = st.columns(2)
+
+            a.metric("🌡️ Sıcaklık", f"{sicaklik} °C")
+            b.metric("☁️ Bulutluluk", f"%{bulutluluk}")
+
+            st.metric(
+                "☀️ Yarın tahmini enerji üretimi",
+                f"{otomatik_uretim:.1f} kWh"
+            )
+
+            st.caption("Meteoroloji destekli yaklaşık üretim tahmini.")
+
+            st.subheader("📊 7 Günlük Üretim Tahmini")
+
+            gunler = veri["daily"]["time"]
+
+            uretimler = [
+                v.kurulu_guc * isinim / 3.6 * 0.80
+                for isinim in veri["daily"]["shortwave_radiation_sum"]
+            ]
+
+            tahmin_tablosu = pd.DataFrame({
+                "Tarih": gunler,
+                "Tahmini üretim (kWh)": uretimler
+            })
+
+            st.bar_chart(
+                tahmin_tablosu.set_index("Tarih"),
+                color="#14B8A6"
+            )
+
+            st.success("Meteoroloji bağlantısı başarılı!")
+            st.caption("Veri kaynağı: Open-Meteo")
+            st.caption(f"Tahmin tarihi: {gunler[1]}")
+
+        except Exception:
+            st.session_state.pop("meteoroloji_isinim", None)
+            st.error("Meteoroloji verileri alınamadı.")
+
     else:
-        st.success("Üretim beklentisi olumlu.")
 
-    st.caption("Gerçek meteoroloji verisi değil, örnek hava senaryoları kullanılır.")
+        st.subheader("⚙️ Manuel Simülasyon")
 
+        ayar(
+            st.selectbox,
+            "Yarın beklenen hava durumu",
+            "hava",
+            options=list(katsayilar.keys())
+        )
 
+        ayar(
+            st.slider,
+            "Tahmini üretim süresi (saat)",
+            "gunes_suresi",
+            min_value=1,
+            max_value=12
+        )
+
+        st.metric(
+            "Yarın tahmini enerji üretimi",
+            f"{yarin_uretim:.1f} kWh",
+            border=True
+        )
+
+        if katsayilar[v.hava] <= 0.30:
+            st.warning("Düşük üretim bekleniyor!")
+        else:
+            st.success("Üretim beklentisi olumlu.")
+
+        st.caption("Manuel simülasyon verileri kullanılır.")
 # BATARYA YONETIMI
 
 elif menu == "🔋 Batarya Yönetimi":
@@ -613,6 +802,6 @@ elif menu == "📋 Raporlar":
 st.divider()
 
 st.caption(
-    "EnergyShield v2.0 | Yenilenebilir Enerji ve Siber Güvenlik "
+    "EnergyShield v2.1 Yenilenebilir Enerji ve Siber Güvenlik "
     "| Eğitim ve Yarışma Prototipi"
 )
