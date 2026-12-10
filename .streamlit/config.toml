@@ -1,7 +1,12 @@
 [theme]
 base = "dark"
 primaryColor = "#14B8A6"
-backgroundColor = "#0B1523"
+backgroundColor = "#081321"
 secondaryBackgroundColor = "#132337"
 textColor = "#F1F5F9"
 font = "sans serif"
+[browser]
+gatherUsageStats=false
+
+[client]
+showErrorDetails="none"
