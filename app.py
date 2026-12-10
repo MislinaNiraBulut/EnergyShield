@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 st.set_page_config(
-    page_title="EnergyShield",
+    page_title="EnergyShield v3.0",
     page_icon="🛡️",
     layout="wide"
 )
@@ -67,6 +67,7 @@ sehirler = {
 
 
 @st.cache_data(ttl=1800)
+@st.cache_data(ttl=900, show_spinner=False, max_entries=32)
 def meteoroloji_al(sehir, tarih):
 
     enlem, boylam = sehirler[sehir]
@@ -83,7 +84,7 @@ def meteoroloji_al(sehir, tarih):
     }
 
     cevap = requests.get(
-        url, params=parametreler, timeout=10
+        url, params=parametreler, timeout=(3, 5), allow_redirects=False
     )
 
     cevap.raise_for_status()
@@ -138,6 +139,7 @@ menuler = [
     "💰 Kayıp Analizi",
     "🌤️ Üretim Tahmini",
     "🔋 Batarya Yönetimi",
+    "🌱 Karbon ve Çevresel Etki",
     "📋 Raporlar"
 ]
 
@@ -168,8 +170,8 @@ menu = st.session_state["aktif_menu"]
 tahmin_modu = st.session_state["tahmin_modu"]
 
 st.sidebar.divider()
-st.sidebar.info("SİMÜLASYON MODU")
-st.sidebar.caption("EnergyShield v2.0")
+st.sidebar.info("Yarışma Demosu – Örnek Veri ve Simülasyon")
+st.sidebar.caption("EnergyShield v3.0")
 st.sidebar.caption("Enerji • Güvenlik • Sürdürülebilirlik")
 # HESAPLAMA MOTORU
 
@@ -300,7 +302,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.caption("SİMÜLASYON MODU | EnergyShield v2.1")
+st.caption("EnergyShield v3.0 | Yarışma Demosu – Örnek Veri ve Simülasyon")
 
 
 def uretim_grafigi():
@@ -425,14 +427,34 @@ if menu == "🏠 Genel Bakış":
 
     st.header("Genel Bakış")
 
+    from competition_demo import demo_station_panel
+    demo_station_panel()
+
+    st.markdown("#### Simülasyon ve tahmin göstergeleri")
+    st.caption("Aşağıdaki göstergeler yalnızca örnek senaryoyu gösterir.")
+
+
+    ozet_enerji = st.session_state.get(
+        "karbon_gunluk_enerji", 1000.0
+    )
+
+    ozet_karbon = ozet_enerji * 0.6242
+
+    st.metric(
+        "🌱 Bugünkü tahmini önlenen emisyon",
+        f"{ozet_karbon:.2f} kg CO₂",
+        border=True
+    )
+
+    st.caption("Günlük simülasyon üretimine göre hesaplanır.")
     a, b, c, d = st.columns(4)
 
     a.metric("Beklenen üretim", f"{beklenen:.1f} kW", border=True)
 
     if v.haberlesme:
-        b.metric("Gerçek üretim", f"{v.gercek_uretim} kW", border=True)
+        b.metric("Simüle üretim", f"{v.gercek_uretim} kW", border=True)
     else:
-        b.metric("Gerçek üretim", "Veri yok", border=True)
+        b.metric("Simüle üretim", "Veri yok", border=True)
 
     c.metric("Batarya doluluk", f"%{v.sarj}", border=True)
     d.metric("Aktif olay", len(olaylar), border=True)
@@ -459,6 +481,7 @@ if menu == "🏠 Genel Bakış":
 elif menu == "☀️ Enerji Üretimi":
 
     st.header("☀️ Santral Kontrol Paneli")
+    st.caption("Veri türü: Simülasyon. Bu ekrandaki ayarlar gerçek tesisi kontrol etmez.")
 
     a, b, c = st.columns(3)
 
@@ -485,7 +508,7 @@ elif menu == "☀️ Enerji Üretimi":
     a.metric("Beklenen üretim", f"{beklenen:.1f} kW", border=True)
 
     if v.haberlesme:
-        b.metric("Gerçek üretim", f"{v.gercek_uretim} kW", border=True)
+        b.metric("Simüle üretim", f"{v.gercek_uretim} kW", border=True)
         c.metric("Üretim farkı", f"{fark:.1f} kW", border=True)
 
         if fark > 20:
@@ -505,6 +528,7 @@ elif menu == "☀️ Enerji Üretimi":
 elif menu == "🛡️ Siber Güvenlik":
 
     st.header("🛡️ Siber Güvenlik Merkezi")
+    st.caption("Veri türü: Simülasyon. Gerçek tesisin güvenlik olayları izlenmez.")
 
     a, b = st.columns(2)
 
@@ -556,6 +580,7 @@ elif menu == "🛡️ Siber Güvenlik":
 elif menu == "💰 Kayıp Analizi":
 
     st.header("💰 Enerji ve Kayıp Analizi")
+    st.caption("Veri türü: Simülasyon. Kayıp hesabı senaryo girdilerini kullanır.")
 
     ayar(
         st.slider, "Kayıp süresi (saat)", "sure",
@@ -584,111 +609,123 @@ elif menu == "💰 Kayıp Analizi":
 elif menu == "🌤️ Üretim Tahmini":
 
     st.header("🌤️ Yarın İçin Üretim Tahmini")
+    site_tab, forecast_tab = st.tabs(["Tesis Tahmini ve Gerçekleşen", "Simülasyon Tahmini"])
+    with site_tab:
+        from competition_demo import panel as site_forecast_panel
+        site_forecast_panel()
+    with forecast_tab:
+        st.info("Bu tahmin örnek simülasyon girdileri içindir; gerçek tesise ait değildir.")
+        st.caption("Veri türü: Tahmin. Meteoroloji verisi veya manuel senaryo kullanılır; sonuç tesis ölçümü değildir.")
 
-    if tahmin_modu == "Otomatik meteoroloji":
+        if tahmin_modu == "Otomatik meteoroloji":
 
-        st.subheader("🌍 Meteoroloji Verileri")
+            st.subheader("🌍 Meteoroloji Verileri")
 
-        secilen_sehir = st.selectbox(
-            "Şehir seçiniz",
-            list(sehirler.keys()),
-            index=list(sehirler.keys()).index(
-                st.session_state.get("meteoroloji_sehir", "Antalya")
+            secilen_sehir = st.selectbox(
+                "Şehir seçiniz",
+                list(sehirler.keys()),
+                index=list(sehirler.keys()).index(
+                    st.session_state.get("meteoroloji_sehir", "Antalya")
+                )
             )
-        )
 
-        try:
-            veri = meteoroloji_al(
-                secilen_sehir,
-                datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+            try:
+                veri = meteoroloji_al(
+                    secilen_sehir,
+                    datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+                )
+
+                sicaklik = veri["current"]["temperature_2m"]
+                bulutluluk = veri["current"]["cloud_cover"]
+
+                yarin_isinim = veri["daily"]["shortwave_radiation_sum"][1]
+                gunes_enerjisi = yarin_isinim / 3.6
+
+                otomatik_uretim = v.kurulu_guc * gunes_enerjisi * 0.80
+
+                st.session_state["meteoroloji_isinim"] = gunes_enerjisi
+                st.session_state["meteoroloji_sehir"] = secilen_sehir
+
+                a, b = st.columns(2)
+
+                a.metric("🌡️ Sıcaklık", f"{sicaklik} °C")
+                b.metric("☁️ Bulutluluk", f"%{bulutluluk}")
+
+                st.metric(
+                    "☀️ Yarın tahmini enerji üretimi",
+                    f"{otomatik_uretim:.1f} kWh"
+                )
+
+                st.caption("Meteoroloji destekli yaklaşık üretim tahmini.")
+
+                st.subheader("📊 7 Günlük Üretim Tahmini")
+
+                gunler = veri["daily"]["time"]
+
+                uretimler = [
+                    v.kurulu_guc * isinim / 3.6 * 0.80
+                    for isinim in veri["daily"]["shortwave_radiation_sum"]
+                ]
+
+                tahmin_tablosu = pd.DataFrame({
+                    "Tarih": gunler,
+                    "Tahmini üretim (kWh)": uretimler
+                })
+
+                st.bar_chart(
+                    tahmin_tablosu.set_index("Tarih"),
+                    color="#14B8A6"
+                )
+
+                st.success("Meteoroloji bağlantısı başarılı!")
+                st.caption("Veri kaynağı: Open-Meteo")
+                st.caption(f"Tahmin tarihi: {gunler[1]}")
+
+            except Exception:
+                st.session_state.pop("meteoroloji_isinim", None)
+                st.warning("Canlı meteorolojiye erişilemedi. Aşağıdaki değer manuel senaryo tahminidir.")
+                st.metric("Manuel senaryo üretimi", f"{yarin_uretim:.1f} kWh")
+
+        else:
+
+            st.subheader("⚙️ Manuel Simülasyon")
+            from competition_demo import demo_alarm
+            demo_alarm()
+            st.divider()
+
+            ayar(
+                st.selectbox,
+                "Yarın beklenen hava durumu",
+                "hava",
+                options=list(katsayilar.keys())
             )
 
-            sicaklik = veri["current"]["temperature_2m"]
-            bulutluluk = veri["current"]["cloud_cover"]
-
-            yarin_isinim = veri["daily"]["shortwave_radiation_sum"][1]
-            gunes_enerjisi = yarin_isinim / 3.6
-
-            otomatik_uretim = v.kurulu_guc * gunes_enerjisi * 0.80
-
-            st.session_state["meteoroloji_isinim"] = gunes_enerjisi
-            st.session_state["meteoroloji_sehir"] = secilen_sehir
-
-            a, b = st.columns(2)
-
-            a.metric("🌡️ Sıcaklık", f"{sicaklik} °C")
-            b.metric("☁️ Bulutluluk", f"%{bulutluluk}")
+            ayar(
+                st.slider,
+                "Tahmini üretim süresi (saat)",
+                "gunes_suresi",
+                min_value=1,
+                max_value=12
+            )
 
             st.metric(
-                "☀️ Yarın tahmini enerji üretimi",
-                f"{otomatik_uretim:.1f} kWh"
+                "Yarın tahmini enerji üretimi",
+                f"{yarin_uretim:.1f} kWh",
+                border=True
             )
 
-            st.caption("Meteoroloji destekli yaklaşık üretim tahmini.")
+            if katsayilar[v.hava] <= 0.30:
+                st.warning("Düşük üretim bekleniyor!")
+            else:
+                st.success("Üretim beklentisi olumlu.")
 
-            st.subheader("📊 7 Günlük Üretim Tahmini")
-
-            gunler = veri["daily"]["time"]
-
-            uretimler = [
-                v.kurulu_guc * isinim / 3.6 * 0.80
-                for isinim in veri["daily"]["shortwave_radiation_sum"]
-            ]
-
-            tahmin_tablosu = pd.DataFrame({
-                "Tarih": gunler,
-                "Tahmini üretim (kWh)": uretimler
-            })
-
-            st.bar_chart(
-                tahmin_tablosu.set_index("Tarih"),
-                color="#14B8A6"
-            )
-
-            st.success("Meteoroloji bağlantısı başarılı!")
-            st.caption("Veri kaynağı: Open-Meteo")
-            st.caption(f"Tahmin tarihi: {gunler[1]}")
-
-        except Exception:
-            st.session_state.pop("meteoroloji_isinim", None)
-            st.error("Meteoroloji verileri alınamadı.")
-
-    else:
-
-        st.subheader("⚙️ Manuel Simülasyon")
-
-        ayar(
-            st.selectbox,
-            "Yarın beklenen hava durumu",
-            "hava",
-            options=list(katsayilar.keys())
-        )
-
-        ayar(
-            st.slider,
-            "Tahmini üretim süresi (saat)",
-            "gunes_suresi",
-            min_value=1,
-            max_value=12
-        )
-
-        st.metric(
-            "Yarın tahmini enerji üretimi",
-            f"{yarin_uretim:.1f} kWh",
-            border=True
-        )
-
-        if katsayilar[v.hava] <= 0.30:
-            st.warning("Düşük üretim bekleniyor!")
-        else:
-            st.success("Üretim beklentisi olumlu.")
-
-        st.caption("Manuel simülasyon verileri kullanılır.")
-# BATARYA YONETIMI
+            st.caption("Manuel simülasyon verileri kullanılır.")
+    # BATARYA YONETIMI
 
 elif menu == "🔋 Batarya Yönetimi":
 
     st.header("🔋 Akıllı Batarya Yönetimi")
+    st.caption("Veri türü: Simülasyon. Gerçek tesis batarya verileri bu yayın paketine dahil değildir.")
 
     a, b = st.columns(2)
 
@@ -774,12 +811,314 @@ elif menu == "🔋 Batarya Yönetimi":
 
 
 # RAPORLAR
+elif menu == "🌱 Karbon ve Çevresel Etki":
 
+    st.header("🌱 Karbon ve Çevresel Etki Analizi")
+
+    st.info("Veri türü: Simülasyon ve tahmin. Karbon hesapları Deye Cloud ölçümlerini kullanmaz.")
+
+    emisyon_faktoru = 0.6242
+
+    with st.expander("⚙️ Günlük Üretim Verileri", expanded=False):
+
+        gunluk_enerji = st.number_input(
+            "Bugünkü enerji üretimi (kWh)",
+            min_value=0.0,
+            value=st.session_state.get(
+                "karbon_gunluk_enerji", 1000.0
+            ),
+            step=10.0
+        )
+
+        beklenen_enerji = st.number_input(
+            "Beklenen günlük enerji (kWh)",
+            min_value=0.0,
+            value=1200.0,
+            step=10.0
+        )
+    st.session_state["karbon_gunluk_enerji"] = gunluk_enerji
+    karbon_tasarrufu = gunluk_enerji * emisyon_faktoru
+
+    enerji_kaybi = max(0, beklenen_enerji - gunluk_enerji)
+
+    karbon_kaybi = enerji_kaybi * emisyon_faktoru
+    yarin_karbon = yarin_uretim * emisyon_faktoru
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Günlük enerji üretimi",
+        f"{gunluk_enerji:.2f} kWh",
+        border=True
+    )
+
+    col2.metric(
+        "Tahmini önlenen emisyon",
+        f"{karbon_tasarrufu:.2f} kg CO₂",
+        border=True
+    )
+
+    col3.metric(
+        "Kaçırılan karbon tasarrufu",
+        f"{karbon_kaybi:.2f} kg CO₂",
+        border=True
+    )
+    st.subheader("🌤️ Yarınki Çevresel Etki Tahmini")
+
+    st.caption(
+        "Mevcut üretim tahmini kullanılarak hesaplanır."
+    )
+
+    k1, k2 = st.columns(2)
+
+    k1.metric(
+        "Yarınki tahmini enerji üretimi",
+        f"{yarin_uretim:.2f} kWh", border=True
+    )
+
+    k2.metric(
+        "Yarın önlenmesi beklenen emisyon",
+        f"{yarin_karbon:.2f} kg CO₂", border=True
+    )
+
+    st.divider()
+
+    st.subheader("📊 7 Günlük Karbon Tasarrufu Tahmini")
+
+    if tahmin_modu == "Otomatik meteoroloji":
+
+        try:
+            karbon_sehir = st.session_state.get(
+                "meteoroloji_sehir", "Antalya"
+            )
+
+            karbon_veri = meteoroloji_al(
+                karbon_sehir,
+                datetime.now(
+                    ZoneInfo("Europe/Istanbul")
+                ).date().isoformat()
+            )
+
+            karbon_gunler = karbon_veri["daily"]["time"]
+
+            karbon_degerleri = [
+                v.kurulu_guc * isinim / 3.6
+                * 0.80 * emisyon_faktoru
+                for isinim in karbon_veri["daily"][
+                    "shortwave_radiation_sum"
+                ]
+            ]
+
+            karbon_tablosu = pd.DataFrame({
+                "Tarih": karbon_gunler,
+                "Önlenen CO₂ (kg)": karbon_degerleri
+            })
+
+            st.bar_chart(
+                karbon_tablosu.set_index("Tarih"),
+                color="#22C55E"
+            )
+
+            st.metric(
+                "7 günlük toplam tahmini karbon tasarrufu",
+                f"{sum(karbon_degerleri):.2f} kg CO₂"
+            )
+
+            st.caption(
+                f"Meteoroloji kaynağı: Open-Meteo | "
+                f"Şehir: {karbon_sehir}"
+            )
+
+        except Exception:
+            st.warning(
+                "Haftalık meteoroloji tahmini alınamadı."
+            )
+
+    else:
+        st.info(
+            "Haftalık karbon grafiği için "
+            "otomatik meteoroloji modunu seçiniz."
+        )
+
+
+    st.divider()
+    st.subheader("📅 Aylık ve Yıllık Karbon Analizi")
+
+    st.info("Geçmiş üretim verileri - Manuel simülasyon")
+    with st.expander("⚙️ Aylık ve Yıllık Üretim Verileri", expanded=False):
+        aylik_enerji = st.number_input(
+            "Ay başından bugüne toplam üretim (kWh)",
+            min_value=0.0,
+            value=7000.0,
+            step=100.0
+        )
+
+        yillik_enerji = st.number_input(
+            "Yılbaşından bugüne toplam üretim (kWh)",
+            min_value=0.0,
+            value=300000.0,
+            step=1000.0
+        )
+        yil_tahmin_modu = st.radio(
+            "Yıl sonu tahmin yöntemi",
+            ["Otomatik tahmin", "Manuel tahmin"]
+        )
+
+        bugun = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+        gecen_gun = bugun.timetuple().tm_yday
+        yil_sonu = bugun.replace(month=12, day=31)
+        kalan_gun = (yil_sonu - bugun).days
+
+        gunluk_ortalama = yillik_enerji / gecen_gun
+
+        if yil_tahmin_modu == "Otomatik tahmin":
+            kalan_enerji = gunluk_ortalama * kalan_gun
+
+            st.info(
+                f"Günlük ortalama: {gunluk_ortalama:.2f} kWh | "
+                f"Kalan gün: {kalan_gun} | "
+                f"Tahmini üretim: {kalan_enerji:.2f} kWh"
+            )
+        else:
+            kalan_enerji = st.number_input(
+                "Yılın kalan günleri için tahmini üretim (kWh)",
+                min_value=0.0,
+                value=15000.0,
+                step=100.0
+            )
+
+        st.caption(
+            "Otomatik tahmin geçmiş üretim ortalamasına dayanır. "
+            "Mevsimsel değişimler hesaba katılmaz."
+        )
+    aylik_karbon = aylik_enerji * emisyon_faktoru
+
+    yillik_karbon = yillik_enerji * emisyon_faktoru
+
+    yil_sonu_karbon = (
+        yillik_enerji + kalan_enerji
+    ) * emisyon_faktoru
+
+    a1, a2, a3 = st.columns(3)
+
+    a1.metric(
+        "Bu ay önlenen emisyon",
+        f"{aylik_karbon / 1000:.2f} ton CO₂", border=True
+    )
+
+    a2.metric(
+        "Yılbaşından bugüne",
+         f"{yillik_karbon / 1000:.2f} ton CO₂", border=True
+    )
+
+    a3.metric(
+        "Yıl sonu tahmini",
+        f"{yil_sonu_karbon / 1000:.2f} ton CO₂", border=True
+    )
+
+    st.caption(
+        "Sonuçlar manuel simülasyon verilerine dayanır. "
+        "Yıl sonu tahmini, birikmiş üretim ile "
+        "kalan günlerin tahmini üretiminin toplamıdır."
+    )
+
+    st.divider()
+    st.subheader("🌳 Çevresel Katkı Eşdeğerleri")
+
+    agac_faktoru = 60.0
+    arac_faktoru = 4290.0
+
+    agac_esdegeri = yillik_karbon / agac_faktoru
+    arac_esdegeri = yillik_karbon / arac_faktoru
+    karbon_raporu = pd.DataFrame({
+        "Gösterge": [
+            "Günlük enerji üretimi",
+            "Günlük önlenen emisyon",
+            "Yarınki karbon tahmini",
+            "Kaçırılan karbon tasarrufu",
+            "Aylık karbon tasarrufu",
+            "Yılbaşından bugüne",
+            "Yıl sonu tahmini",
+            "Ağaç eşdeğeri",
+            "Araç eşdeğeri"
+        ],
+        "Değer": [
+            gunluk_enerji,
+            karbon_tasarrufu,
+            yarin_karbon,
+            karbon_kaybi,
+            aylik_karbon / 1000,
+            yillik_karbon / 1000,
+            yil_sonu_karbon / 1000,
+            agac_esdegeri,
+            arac_esdegeri
+        ],
+        "Birim": [
+            "kWh",
+            "kg CO2",
+            "kg CO2",
+            "kg CO2",
+            "ton CO2",
+            "ton CO2",
+            "ton CO2",
+            "ağaç",
+            "araç"
+        ]
+    })
+
+    karbon_raporu["Değer"] = karbon_raporu["Değer"].round(2)
+
+    karbon_raporu["Veri türü"] = "Simülasyon / Tahmin"
+
+    karbon_csv = karbon_raporu.to_csv(
+        index=False,
+        sep=";",
+        decimal=","
+    ).encode("utf-8-sig")
+
+    st.download_button(
+        label="📥 Karbon raporunu indir",
+        data=karbon_csv,
+        file_name="EnergyShield_Karbon_Raporu.csv",
+        mime="text/csv"
+    )
+    e1, e2 = st.columns(2)
+
+    e1.metric(
+        "🌳 Yıllık ağaç eşdeğeri",
+        f"{agac_esdegeri:.1f} ağaç", border=True
+    )
+
+    e2.metric(
+        "🚗 Yıllık araç emisyonu eşdeğeri",
+        f"{arac_esdegeri:.1f} araç", border=True
+    )
+
+    st.caption(
+        "Bu değerler tahmini çevresel eşdeğerlerdir. "
+        "Gerçekte dikilen ağaç veya trafikten çekilen "
+        "araç sayısını göstermez. Hesaplamalarda "
+        "ABD EPA referansları esas alınmıştır."
+    )
+    st.divider()
+
+    st.success(
+        f"Bu simülasyon senaryosunda "
+        f"tahmini {karbon_tasarrufu:.2f} kg CO₂ "
+        f"emisyonunun önlenebileceği hesaplanmıştır."
+    )
+
+    st.caption(
+        "Hesaplamalar tahminidir. "
+        "Emisyon faktörü: 0.6242 kg CO₂/kWh. "
+        "Referans: ETKB, 2023 güneş ve rüzgâr "
+        "birleşik marj emisyon faktörü."
+    )
 elif menu == "📋 Raporlar":
 
     st.header("📋 Olay Kayıtları ve Raporlama")
+    st.caption("Veri türü: Simülasyon. Bu rapor gerçek tesis olaylarını içermez.")
 
-    
+
 
     olay_tablosu()
 
@@ -802,6 +1141,6 @@ elif menu == "📋 Raporlar":
 st.divider()
 
 st.caption(
-    "EnergyShield v2.1 Yenilenebilir Enerji ve Siber Güvenlik "
+    "EnergyShield v3.0 Yenilenebilir Enerji ve Siber Güvenlik "
     "| Eğitim ve Yarışma Prototipi"
 )
