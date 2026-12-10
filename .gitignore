@@ -1,0 +1,15 @@
+.streamlit/secrets.toml
+.env
+.env.*
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db
+*.xlsx
+*.zip
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.DS_Store
