@@ -1,5 +1,17 @@
 # EnergyShield v3.0 · Yarışma demosu
 
+## Demo ekran görüntüleri
+
+[Canlı demoyu aç](https://energyshield-v2.streamlit.app/) · Tüm ekranlar örnek veri ve simülasyon gösterir.
+
+| Genel Bakış | Saatlik Üretim Tahmini |
+| --- | --- |
+| ![Örnek santral göstergeleri](01-genel-bakis.jpg) | ![Saatlik güneş enerjisi üretim tahmini](02-uretim-tahmini.jpg) |
+
+| Erken Uyarı | Siber Güvenlik |
+| --- | --- |
+| ![Örnek üretim sapması ve kontrol uyarısı](04-erken-uyari.jpg) | ![Siber güvenlik simülasyon paneli](03-siber-guvenlik.jpg) |
+
 Yayın kopyası gerçek tesis adı, konumu, üretim kayıtları, yerel tahmin veritabanı ve Deye oturum/başlatma dosyalarını içermez. Canlı tesis bağlantısı bu kopyada bilinçli olarak kapalıdır. Gerçek veri doğrulaması yalnızca ayrı yerel prototipte yapılmıştır. Bu paketteki tesis kartları, saatlik üretim, günlük karşılaştırma ve çift eşikli uyarı etiketli örnek verilerle çalışır. Şehir bazlı hava tahmini Open-Meteo kullanır; hizmet erişilemezse uygulama manuel tahmine döner.
 
 ## Yerelde açma
